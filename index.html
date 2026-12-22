@@ -41,11 +41,12 @@ input[type=number],select,input[type=text]{background:var(--c2);border:1px solid
 .ctl b{color:var(--ink);font-weight:500;min-width:2.6em}
 #bpm{width:68px;text-align:center}
 .sp{flex:1}
-#top{gap:10px 14px}#top input[type=range]{width:100px}
+#top{gap:8px 10px}#top input[type=range]{width:80px}#top .brand{margin-right:0}
 </style>
 <div id="app">
 <header id="top">
   <span class="brand">Funkyard</span>
+  <button class="b" id="projBtn" title="Projects: new, open, save to file">Project: <span id="projName"></span></button>
   <button id="play" aria-label="Play or stop (space)"><svg class="ip" viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z"/></svg><svg class="is" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg></button>
   <div class="seg" id="pm" title="Play the current pattern on repeat, or the whole song"><button data-v="pattern">Pattern</button><button data-v="song">Song</button></div>
   <label class="ctl">Tempo <button class="b" id="bpmDn" aria-label="Slower">−</button><input type="number" id="bpm" min="40" max="240" step="1"><button class="b" id="bpmUp" aria-label="Faster">+</button> bpm</label>
@@ -121,9 +122,38 @@ body.dragging #drop{border-color:var(--primary);color:var(--primary);background:
 .pt{min-width:40px;height:34px;border-radius:calc(var(--r)*.45);border:1px solid var(--outlineV);background:var(--c2);padding:0 10px;font-weight:500}
 .pt.on{background:var(--primary);color:var(--onPrimary);border-color:var(--primary)}
 #pats input.rn{width:100px;height:34px}
+#projBtn{max-width:260px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#viewbar{display:flex;gap:10px;align-items:center;margin-bottom:10px}
+#sv{display:none}
+#seq.svm #sv{display:block}
+#seq.svm #patbar,#seq.svm #grid,#seq.svm .hint,#seq.svm .blocks{display:none}
+.svwrap{display:flex;border:1px solid var(--outlineV);border-radius:calc(var(--r)*.6);overflow:hidden;background:var(--c1)}
+#svLabels{flex:none;width:130px;border-right:1px solid var(--outlineV);background:var(--c2)}
+.svl{height:22px;padding:0 8px;font-size:.8em;line-height:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted)}
+.svl.ln{height:47px;line-height:47px;color:var(--ink);font-weight:500;border-top:1px solid var(--outlineV);border-bottom:1px solid var(--outlineV)}
+#svScroll{flex:1;overflow-x:auto}
+#svInner{position:relative}
+#svRuler{position:relative;height:22px}
+#svRuler span{position:absolute;top:0;height:22px;font-size:.72em;color:var(--muted);padding-left:4px;border-left:1px solid var(--outlineV);cursor:pointer;line-height:22px}
+#svRuler span:hover{background:var(--c3)}
+#svLane{position:relative;height:47px;border-top:1px solid var(--outlineV);border-bottom:1px solid var(--outlineV)}
+.sb{position:absolute;top:4px;height:38px;border-radius:calc(var(--r)*.4);border:1px solid var(--outlineV);background:var(--bc);color:var(--ink);padding:0 8px;text-align:left;white-space:nowrap;overflow:hidden;font-weight:500;cursor:grab}
+.sb.sel{outline:2px solid var(--primary);outline-offset:-2px}
+.sb.pl{box-shadow:inset 0 -4px 0 var(--primary)}
+.svempty{position:absolute;left:10px;top:14px;color:var(--muted);font-size:.9em;white-space:nowrap}
+#svCanvas{display:block}
+#svHead{position:absolute;top:0;bottom:0;left:0;width:2px;background:var(--ink);pointer-events:none;display:none}
+#svAdd{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:10px;font-size:.92em}
+#svAdd .b{color:var(--ink)}
 </style>
 <main id="seq">
+  <div id="viewbar"><div class="seg" id="view"><button data-v="pattern">Pattern view</button><button data-v="song">Song view</button></div></div>
   <div id="song"></div>
+  <div id="sv">
+    <div class="svwrap"><div id="svLabels"></div><div id="svScroll"><div id="svInner"><div id="svRuler"></div><div id="svLane"></div><canvas id="svCanvas"></canvas><div id="svHead"></div></div></div></div>
+    <div id="svAdd"></div>
+    <p class="hint">Drag blocks to reorder them. Double-click a block to edit its pattern. Click a bar number to choose where playback starts.</p>
+  </div>
   <div id="patbar">
     <span class="lbl">Patterns</span><div id="pats"></div>
     <button class="b" id="pNew">New</button><button class="b" id="pDup">Duplicate</button><button class="b" id="pRen">Rename</button><button class="b" id="pDel">Delete</button>
@@ -224,6 +254,31 @@ body.dragging #drop{border-color:var(--primary);color:var(--primary);background:
     <p class="xi" id="xStatus" role="status"></p>
   </div>
 </div>
+<style>
+#projBack{position:fixed;inset:0;background:rgb(0 0 0 / .35);z-index:10;display:grid;place-items:center}
+#projBack[hidden]{display:none}
+#projPanel{width:min(560px,94vw);max-height:92vh;overflow:auto;background:var(--c1);border:1px solid var(--outlineV);border-radius:var(--r);padding:18px 20px;display:flex;flex-direction:column;gap:16px}
+#projPanel header{display:flex;justify-content:space-between;align-items:center}
+#projPanel h2{margin:0;font-size:1.15em;font-weight:500}
+#pjName{font-size:1.05em}
+.pjr{display:flex;align-items:center;gap:8px;padding:5px 6px;border-radius:calc(var(--r)*.4)}
+.pjr:nth-child(odd){background:var(--c2)}
+.pjr .pjn{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pjr.cur .pjn{font-weight:500;color:var(--primary)}
+.pjr .b{padding:4px 10px}
+.b.arm{background:var(--tertiary);color:var(--c0)}
+</style>
+<div id="projBack" hidden>
+  <div id="projPanel" role="dialog" aria-label="Projects">
+    <header><h2>Projects</h2><button class="b" id="pjClose">Close</button></header>
+    <div class="f"><span>This project’s name</span><input type="text" id="pjName" maxlength="40"></div>
+    <div class="f"><span>Start a new project (this one stays saved)</span><div class="xb"><button class="b" id="pjEmpty">Blank</button><button class="b" id="pjKit">Blank, with the test kit loaded</button><button class="b" id="pjDup">Copy of this project</button></div></div>
+    <div class="f"><span>Saved in this browser</span><div id="pjList"></div></div>
+    <div class="f"><span>Project files</span><div class="xb"><button class="b pri" id="pjSave">Save project to file</button><button class="b" id="pjOpen">Open project file…</button><input type="file" id="pjFile" accept=".zip,.json" hidden></div>
+      <p class="xi">A project file holds the patterns, song, settings and the imported sounds it uses. Use it as a backup, or to move work between the Claude and GitHub versions.</p></div>
+    <div class="f"><span>Imported sounds (shared by all projects)</span><div class="xb"><button class="b" id="pjClearSounds">Remove all imported sounds</button></div></div>
+  </div>
+</div>
 <div id="toast" role="status"></div>
 
 <script>
@@ -231,7 +286,8 @@ body.dragging #drop{border-color:var(--primary);color:var(--primary);background:
 const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const MEM={};
+const LS={get(k,d){try{const v=localStorage.getItem(k);if(v)return JSON.parse(v)}catch{}return k in MEM?JSON.parse(MEM[k]):d},set(k,v){const s=JSON.stringify(v);MEM[k]=s;try{localStorage.setItem(k,s)}catch{}},del(k){delete MEM[k];try{localStorage.removeItem(k)}catch{}}};
 let toastT;function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>t.style.display='none',2600)}
 
 /* ---------- IndexedDB for imported sample audio ---------- */
@@ -241,6 +297,7 @@ async function idb(mode,fn){const d=await db();return new Promise((res,rej)=>{co
 
 /* ---------- Theme: ported from Folder Player's schemeFromSeed ---------- */
 const DEF_LOOK={mode:'dark',accent:'#4db6ac',bg:'gradient',font:'default',ts:1,radius:16,density:'comfortable'};
+let curDark=true;
 let look=Object.assign({},DEF_LOOK,LS.get('funkyard.look',{}));
 const FONTS={default:'Roboto,system-ui,sans-serif',serif:'Georgia,"Times New Roman",serif',mono:'"Roboto Mono",Consolas,monospace',hand:'Caveat,"Segoe Print",cursive'};
 const DENS={compact:26,comfortable:34,spacious:44};
@@ -265,11 +322,11 @@ function scheme(seed,dark,black){
     c0:'#ffffff',c1:H(h,s*0.3,0.965),c2:H(h,s*0.3,0.95),c3:H(h,s*0.3,0.93),c4:H(h,s*0.3,0.91)}}
 function sysDark(){const t=document.documentElement.dataset.theme;if(t==='dark')return true;if(t==='light')return false;return matchMedia('(prefers-color-scheme: dark)').matches}
 function applyLook(){
-  const dark=look.mode==='system'?sysDark():look.mode!=='light';const c=scheme(look.accent,dark,look.mode==='black');
+  const dark=look.mode==='system'?sysDark():look.mode!=='light';curDark=dark;const c=scheme(look.accent,dark,look.mode==='black');
   const st=document.documentElement.style;for(const k in c)st.setProperty('--'+k,c[k]);
   st.setProperty('--bgimg',look.bg==='gradient'?`linear-gradient(to bottom, ${c.pcA}, ${c.bg} 45%, ${c.bg})`:c.bg);
   st.setProperty('--font',FONTS[look.font]||FONTS.default);st.setProperty('--ts',look.ts);st.setProperty('--r',look.radius+'px');st.setProperty('--cell',(DENS[look.density]||34)+'px');
-  st.colorScheme=dark?'dark':'light';LS.set('funkyard.look',look);renderLook();drawWave()}
+  st.colorScheme=dark?'dark':'light';LS.set('funkyard.look',look);renderLook();drawWave();if(proj)renderSV()}
 function renderLook(){
   for(const[id,k]of[['sMode','mode'],['sBg','bg'],['sDen','density']])$(id).querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===look[k]));
   $('sSw').innerHTML=SWATCHES.map(c=>`<button data-c="${c}" style="background:${c}" class="${c===look.accent?'on':''}" aria-label="Colour ${c}"></button>`).join('')+`<input type="color" id="sCol" value="${esc(look.accent)}" aria-label="Pick any colour">`;
@@ -344,7 +401,7 @@ function demo(){
   const put=(p,i,list,v=1)=>{const s=p.steps[T[i].id]||(p.steps[T[i].id]=blank());list.forEach(n=>s[n]=v)};
   put(A,0,[0,8,10,16,24,26]);put(A,0,[0],2);put(A,1,[4,12,20,28]);put(A,1,[12,28],2);put(A,2,ev(15));put(A,3,[30]);put(A,7,[0,6,10,16,22,26]);put(A,8,[14]);put(A,9,[0]);
   put(B,2,ev(16));put(B,4,[12,28]);put(B,5,[3,11,19,27]);put(B,6,[26,28,30]);put(B,7,[0,16]);put(B,9,[0]);
-  return{v:2,bpm:110,swing:0,master:0.8,sel:0,tracks:T,patterns:[A,B],cur:0,song:[{pid:A.id,reps:2},{pid:B.id,reps:1},{pid:A.id,reps:2}],songSel:0,playMode:'pattern',loopSong:true}}
+  return{v:2,name:'Demo song',view:'pattern',bpm:110,swing:0,master:0.8,sel:0,tracks:T,patterns:[A,B],cur:0,song:[{pid:A.id,reps:2},{pid:B.id,reps:1},{pid:A.id,reps:2}],songSel:0,playMode:'pattern',loopSong:true}}
 function migrate(){
   for(const[k,v]of[['bpm',110],['swing',0],['master',0.8],['sel',0],['cur',0],['songSel',0]])if(typeof proj[k]!=='number')proj[k]=v;
   if(!Array.isArray(proj.tracks))proj.tracks=[];
@@ -352,13 +409,20 @@ function migrate(){
   proj.tracks=proj.tracks.map(t=>newTrack(t.name||'Track',t.sampleId,t));
   for(const p of proj.patterns){p.id=p.id||uid('p');p.len=[16,32,64].includes(p.len)?p.len:32;p.name=String(p.name||'?').slice(0,16);const s={};for(const t of proj.tracks)s[t.id]=Array.from({length:64},(_,i)=>(p.steps&&p.steps[t.id]&&p.steps[t.id][i])|0);p.steps=s}
   if(!Array.isArray(proj.song))proj.song=[];proj.song=proj.song.filter(x=>x&&patById(x.pid)).map(x=>({pid:x.pid,reps:clamp((x.reps|0)||1,1,64)}));
-  if(proj.playMode!=='song')proj.playMode='pattern';if(typeof proj.loopSong!=='boolean')proj.loopSong=true;delete proj.steps;proj.v=2;
+  if(proj.playMode!=='song')proj.playMode='pattern';if(typeof proj.loopSong!=='boolean')proj.loopSong=true;delete proj.steps;proj.v=2;if(typeof proj.name!=='string'||!proj.name.trim())proj.name='Untitled';proj.name=proj.name.slice(0,40);if(proj.view!=='song')proj.view='pattern';
   proj.sel=clamp(proj.sel,0,Math.max(0,proj.tracks.length-1));proj.cur=clamp(proj.cur,0,proj.patterns.length-1);proj.songSel=clamp(proj.songSel,0,Math.max(0,proj.song.length-1))}
 const sel=()=>proj.tracks[proj.sel];
 const fmtTime=s=>{const t=Math.round(s);return`${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`};
 const undo=[],redo=[];
 function snap(){undo.push(JSON.stringify(proj));if(undo.length>100)undo.shift();redo.length=0;renderUndo()}
-let saveT;function save(){clearTimeout(saveT);saveT=setTimeout(()=>LS.set('funkyard.project',proj),300)}
+let saveT;function save(){clearTimeout(saveT);saveT=setTimeout(flush,300)}
+const PKEY='funkyard.projects';let projIndex={cur:null,list:{}};
+function flush(){clearTimeout(saveT);if(!proj||!projIndex.cur)return;LS.set('funkyard.p.'+projIndex.cur,proj);projIndex.list[projIndex.cur]={name:proj.name,updated:Date.now()};LS.set(PKEY,projIndex)}
+function uniqueName(n){const names=new Set(Object.values(projIndex.list).map(x=>x.name));if(!names.has(n))return n;let i=2;while(names.has(`${n} ${i}`))i++;return`${n} ${i}`}
+function openProject(id){const p=LS.get('funkyard.p.'+id,null);if(!p){toast('That project couldn’t be read');return}if(playing)stop();flush();proj=p;projIndex.cur=id;migrate();undo.length=0;redo.length=0;cache.clear();renaming=false;LS.set(PKEY,projIndex);renderAll();warm();renderPj()}
+function addProject(p){const id=uid('j');p.name=uniqueName(String(p.name||'Untitled').slice(0,36));LS.set('funkyard.p.'+id,p);projIndex.list[id]={name:p.name,updated:Date.now()};flush();openProject(id);return id}
+function blankProject(withKit){const tracks=withKit?KIT.map(k=>newTrack(k.name.replace(/,.*$/,'').replace(/ \(.*\)$/,''),k.id,k.loop?{mode:'loop',bars:k.loop}:{})):[1,2,3,4].map(i=>newTrack('Track '+i,null));
+  return{v:2,name:'Untitled',view:'pattern',bpm:110,swing:0,master:0.8,sel:0,tracks,patterns:[newPat('A',16)],cur:0,song:[],songSel:0,playMode:'pattern',loopSong:true}}
 function change(fn){snap();fn();save();renderAll();warm()}
 function restore(from,to){if(!from.length)return;to.push(JSON.stringify(proj));proj=JSON.parse(from.pop());migrate();save();renderAll();warm()}
 
@@ -405,21 +469,23 @@ function voice(tr,t,vel){
 let playing=false,nextT=0,timer=null,head=-1,cols=[],endT=0,playBlk=-1;const pos={b:0,r:0,s:0},vq=[];
 const stepDur=()=>60/proj.bpm/4;
 function trigger(p,n,t){const solo=proj.tracks.some(x=>x.solo);for(const tr of proj.tracks){const v=(p.steps[tr.id]||[])[n];if(!v||(solo?!tr.solo:tr.mute))continue;voice(tr,t,v===2?1:0.72)}}
+function blockStart(b){let s=0;for(let i=0;i<b&&i<proj.song.length;i++){const e=proj.song[i],p=patById(e.pid);if(p)s+=p.len*e.reps}return s}
 function curPat(){if(proj.playMode==='song'){const e=proj.song[pos.b];return e&&patById(e.pid)}return pat()}
 function tick(){
   while(!endT&&nextT<ac.currentTime+0.12){
     const p=curPat();if(!p){endT=nextT;break}if(pos.s>=p.len)pos.s=0;
-    const sw=pos.s%2?proj.swing/100*stepDur()*0.5:0;trigger(p,pos.s,nextT+sw);vq.push([pos.s,nextT+sw,p.id,proj.playMode==='song'?pos.b:-1]);nextT+=stepDur();
+    const sw=pos.s%2?proj.swing/100*stepDur()*0.5:0;trigger(p,pos.s,nextT+sw);vq.push([pos.s,nextT+sw,p.id,proj.playMode==='song'?pos.b:-1,proj.playMode==='song'?blockStart(pos.b)+pos.r*p.len+pos.s:-1]);nextT+=stepDur();
     if(++pos.s>=p.len){pos.s=0;if(proj.playMode==='song'&&++pos.r>=(proj.song[pos.b]?.reps||1)){pos.r=0;if(++pos.b>=proj.song.length){if(proj.loopSong)pos.b=0;else endT=nextT}}}}}
 function play(){audio();if(playing)return;if(proj.playMode==='song'&&!proj.song.length){toast('The song is empty. Add a pattern to it first.');return}
   playing=true;endT=0;Object.assign(pos,{b:proj.playMode==='song'?proj.songSel:0,r:0,s:0});nextT=ac.currentTime+0.06;vq.length=0;timer=setInterval(tick,25);tick();$('play').classList.add('on');requestAnimationFrame(draw)}
-function stop(){playing=false;clearInterval(timer);if(ac)for(const v of voices.values()){try{v.g.gain.setTargetAtTime(0,ac.currentTime,0.01);v.s.stop(ac.currentTime+0.08)}catch{}}voices.clear();vq.length=0;setHead(-1);playBlk=-1;markPlaying();$('play').classList.remove('on')}
+function stop(){playing=false;clearInterval(timer);if(ac)for(const v of voices.values()){try{v.g.gain.setTargetAtTime(0,ac.currentTime,0.01);v.s.stop(ac.currentTime+0.08)}catch{}}voices.clear();vq.length=0;setHead(-1);playBlk=-1;markPlaying();$('svHead').style.display='none';$('play').classList.remove('on')}
 function draw(){if(!playing)return;const now=ac.currentTime;
-  while(vq.length&&vq[0][1]<=now){const[s,,pid,b]=vq.shift();
+  while(vq.length&&vq[0][1]<=now){const[s,,pid,b,abs]=vq.shift();if(abs>=0)svHeadAt(abs);
     if(b>=0){if(b!==playBlk){playBlk=b;markPlaying()}if(pat().id!==pid){const i=proj.patterns.findIndex(p=>p.id===pid);if(i>=0){proj.cur=i;renderPats();renderGrid()}}}
     setHead(s)}
   if(endT&&now>endT+1.5){stop();return}requestAnimationFrame(draw)}
-function markPlaying(){document.querySelectorAll('#song .blk[data-blk]').forEach(e=>e.classList.toggle('pl',+e.dataset.blk===playBlk))}
+function svHeadAt(abs){if(proj.view!=='song')return;const h=$('svHead'),px=abs*SVBW/16;h.style.display='block';h.style.transform=`translateX(${px}px)`;const sc=$('svScroll');if(px<sc.scrollLeft||px>sc.scrollLeft+sc.clientWidth-30)sc.scrollLeft=Math.max(0,px-30)}
+function markPlaying(){document.querySelectorAll('#song .blk[data-blk],#svLane .sb').forEach(e=>e.classList.toggle('pl',+e.dataset.blk===playBlk))}
 function setHead(n){if(n===head)return;(cols[head]||[]).forEach(e=>e.classList.remove('ph'));head=n;(cols[n]||[]).forEach(e=>e.classList.add('ph'))}
 function audition(tr){audio();voice(tr,ac.currentTime+0.01,1)}
 let prevSrc=null;
@@ -455,6 +521,7 @@ function renderEd(){
     txt=t.mode==='loop'?`Plays ${fmtBars(t.bars)} in time with the project. The trimmed sound is ${dur.toFixed(2)}s, about ${(t.bars*240/dur).toFixed(1)} bpm, and is stretched to fit ${proj.bpm} bpm. Pitch changes the note only.`:`Plays at its own speed (${dur.toFixed(2)}s). In one-shot mode, pitch changes the speed too.`}
   $('info').textContent=txt;drawWave()}
 function renderTop(){
+  $('projName').textContent=proj.name;
   if(document.activeElement!==$('bpm'))$('bpm').value=proj.bpm;$('swing').value=proj.swing;$('swingV').textContent=proj.swing+'%';$('master').value=proj.master;if(master)master.gain.value=proj.master;
   $('pm').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===proj.playMode));renderUndo()}
 function renderUndo(){$('undo').disabled=!undo.length;$('redo').disabled=!redo.length}
@@ -467,10 +534,33 @@ function renderSong(){
   const bars=x=>{const p=patById(x.pid);return p?p.len/16*x.reps:0};const tot=proj.song.reduce((a,x)=>a+bars(x),0);
   const i=proj.songSel,has=proj.song.length>0,e=proj.song[i];
   $('song').innerHTML=`<div class="sh"><b>Song</b><span class="mu">${tot} bars · ${fmtTime(tot*240/proj.bpm)}</span><label><input type="checkbox" id="loopSong"${proj.loopSong?' checked':''}> Loop at the end</label><span class="sp"></span>`+
-    (has?`<span class="mu">Block ${i+1}${e?' ('+esc(patById(e.pid).name)+')':''}</span><button class="b" data-act="left" aria-label="Move earlier"${i<1?' disabled':''}>◀</button><button class="b" data-act="right" aria-label="Move later"${i>=proj.song.length-1?' disabled':''}>▶</button><button class="b" data-act="minus" aria-label="Fewer repeats"${!e||e.reps<2?' disabled':''}>−</button><button class="b" data-act="plus" aria-label="More repeats">+</button><button class="b" data-act="del">Remove</button>`:'<span class="mu">Empty. Use “Add to song” below.</span>')+
+    (has?`<span class="mu">Block ${i+1}${e?' ('+esc(patById(e.pid).name)+')':''}</span><button class="b" data-act="left" aria-label="Move earlier"${i<1?' disabled':''}>◀</button><button class="b" data-act="right" aria-label="Move later"${i>=proj.song.length-1?' disabled':''}>▶</button><button class="b" data-act="minus" aria-label="Fewer repeats"${!e||e.reps<2?' disabled':''}>−</button><button class="b" data-act="plus" aria-label="More repeats">+</button><button class="b" data-act="del">Remove</button><button class="b" data-act="edit">Edit pattern</button>`:'<span class="mu">Empty. Use “Add to song” below.</span>')+
     `</div><div class="blocks">`+proj.song.map((x,j)=>{const p=patById(x.pid);return`<button class="blk${j===i?' sel':''}${j===playBlk?' pl':''}" data-blk="${j}" style="width:${Math.max(48,bars(x)*30+20)}px" title="${esc(p.name)}, played ${x.reps} time${x.reps>1?'s':''}">${esc(p.name)}${x.reps>1?' ×'+x.reps:''}</button>`}).join('')+
     `<button class="blk addb" data-act="add">+ ${esc(pat().name)}</button></div>`}
-function renderAll(){renderTop();renderSong();renderPats();renderGrid();renderEd()}
+const SVBW=40,SVRH=22;
+function patColour(p){const i=Math.max(0,proj.patterns.indexOf(p)),[h]=rgbToHsl(hexToRgb(look.accent));return H(h+i*47,0.42,curDark?0.30:0.82)}
+function renderSV(){
+  $('seq').classList.toggle('svm',proj.view==='song');$('view').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===proj.view));
+  if(proj.view!=='song')return;
+  let x=0;const blocks=proj.song.map((e,j)=>{const p=patById(e.pid),w=p.len/16*e.reps*SVBW,o={j,p,e,x,w};x+=w;return o});
+  const total=Math.max(16,Math.ceil(x/SVBW)+4),W=total*SVBW,T=proj.tracks;
+  $('svLabels').innerHTML='<div class="svl">Bar</div><div class="svl ln">Song</div>'+T.map(t=>`<div class="svl" title="${esc(t.name)}">${esc(t.name)}</div>`).join('');
+  $('svInner').style.width=W+'px';
+  let r='';for(let b=0;b<total;b++)r+=`<span data-bar="${b}" style="left:${b*SVBW}px;width:${SVBW}px">${b+1}</span>`;$('svRuler').innerHTML=r;
+  $('svLane').innerHTML=blocks.map(o=>`<button class="sb${o.j===proj.songSel?' sel':''}${o.j===playBlk?' pl':''}" draggable="true" data-blk="${o.j}" style="left:${o.x}px;width:${o.w-2}px;--bc:${patColour(o.p)}" title="${esc(o.p.name)}, played ${o.e.reps} time${o.e.reps>1?'s':''}. Double-click to edit.">${esc(o.p.name)}${o.e.reps>1?' ×'+o.e.reps:''}</button>`).join('')||'<span class="svempty">The song is empty. Add patterns with the buttons below.</span>';
+  const cv=$('svCanvas'),dpr=devicePixelRatio||1,Hh=Math.max(1,T.length)*SVRH;cv.style.width=W+'px';cv.style.height=Hh+'px';cv.width=W*dpr;cv.height=Hh*dpr;
+  const g=cv.getContext('2d');g.scale(dpr,dpr);const cs=getComputedStyle(document.documentElement),col=n=>cs.getPropertyValue('--'+n).trim();
+  g.fillStyle=col('c1');g.fillRect(0,0,W,Hh);
+  for(const o of blocks){g.fillStyle=patColour(o.p);g.globalAlpha=0.45;g.fillRect(o.x,0,o.w,Hh);g.globalAlpha=1}
+  g.fillStyle=col('outlineV');for(let b=0;b<=total;b++)g.fillRect(b*SVBW,0,1,Hh);for(let i=1;i<T.length;i++)g.fillRect(0,i*SVRH,W,1);
+  const sw=SVBW/16,solo=T.some(t=>t.solo);g.fillStyle=col('primary');
+  T.forEach((t,i)=>{const dim=solo?!t.solo:t.mute;for(const o of blocks){const st=o.p.steps[t.id]||[];for(let rr=0;rr<o.e.reps;rr++)for(let n=0;n<o.p.len;n++){const v=st[n];if(!v)continue;g.globalAlpha=(dim?0.25:1)*(v===2?1:0.7);g.fillRect(o.x+(rr*o.p.len+n)*sw,i*SVRH+5,Math.max(1.5,sw-0.6),SVRH-10)}}});g.globalAlpha=1;
+  $('svAdd').innerHTML='<span class="lbl">Add to the end:</span>'+proj.patterns.map((p,i)=>`<button class="b" data-addp="${i}" style="background:${patColour(p)}">${esc(p.name)}</button>`).join('')}
+function renderPj(){
+  if($('projBack').hidden)return;if(document.activeElement!==$('pjName'))$('pjName').value=proj.name;
+  const fmt=t=>{const d=new Date(t);return d.toLocaleDateString('en-GB',{day:'numeric',month:'short'})+', '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})};
+  $('pjList').innerHTML=Object.entries(projIndex.list).sort((a,b)=>b[1].updated-a[1].updated).map(([id,x])=>`<div class="pjr${id===projIndex.cur?' cur':''}"><span class="pjn">${esc(x.name)}</span><span class="du">${id===projIndex.cur?'open now':fmt(x.updated)}</span>${id===projIndex.cur?'':`<button class="b" data-open="${esc(id)}">Open</button><button class="b" data-pdel="${esc(id)}">Delete</button>`}</div>`).join('')}
+function renderAll(){renderTop();renderSong();renderPats();renderGrid();renderEd();renderSV();renderPj()}
 function drawWave(){
   const cv=$('wave');if(!cv||!proj)return;const w=cv.clientWidth,h=cv.clientHeight;if(!w)return;const dpr=devicePixelRatio||1;cv.width=w*dpr;cv.height=h*dpr;
   const x=cv.getContext('2d');x.scale(dpr,dpr);const cs=getComputedStyle(document.documentElement),col=n=>cs.getPropertyValue('--'+n).trim();
@@ -527,6 +617,7 @@ function wire(){
     const a=b.dataset.act,i=proj.songSel,S=proj.song;if(!a)return;
     if(a==='add')return change(()=>{S.push({pid:pat().id,reps:1});proj.songSel=S.length-1});
     if(!S[i])return;
+    if(a==='edit'){const pi=proj.patterns.findIndex(p=>p.id===S[i].pid);if(pi>=0)proj.cur=pi;proj.view='pattern';save();renderAll();return}
     change(()=>{if(a==='left'&&i>0){[S[i-1],S[i]]=[S[i],S[i-1]];proj.songSel--}else if(a==='right'&&i<S.length-1){[S[i+1],S[i]]=[S[i],S[i+1]];proj.songSel++}else if(a==='minus')S[i].reps=Math.max(1,S[i].reps-1);else if(a==='plus')S[i].reps=Math.min(64,S[i].reps+1);else if(a==='del'){S.splice(i,1);proj.songSel=clamp(i,0,Math.max(0,S.length-1))}})});
   // export
   $('exp').addEventListener('click',()=>{$('xStatus').textContent='';exportInfo();$('expBack').hidden=false});
@@ -534,6 +625,33 @@ function wire(){
   $('expBack').addEventListener('click',e=>{if(e.target.id==='expBack')$('expBack').hidden=true});
   $('xWhat').addEventListener('click',e=>{const b=e.target.closest('button');if(b){xWhat=b.dataset.v;exportInfo()}});
   $('xWav').addEventListener('click',()=>doExport('wav'));$('xMp3').addEventListener('click',()=>doExport('mp3'));
+  // views
+  $('view').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dataset.v===proj.view)return;proj.view=b.dataset.v;if(proj.view==='song'&&!playing)proj.playMode='song';save();renderAll()});
+  const selBlock=j=>{proj.songSel=j;if(!(playing&&proj.playMode==='song')){const pi=proj.patterns.findIndex(p=>p.id===proj.song[j]?.pid);if(pi>=0)proj.cur=pi}save();renderSong();renderPats();renderGrid();renderSV()};
+  $('svLane').addEventListener('click',e=>{const b=e.target.closest('.sb');if(b)selBlock(+b.dataset.blk)});
+  $('svLane').addEventListener('dblclick',e=>{const b=e.target.closest('.sb');if(!b)return;const pi=proj.patterns.findIndex(p=>p.id===proj.song[+b.dataset.blk]?.pid);if(pi>=0)proj.cur=pi;proj.view='pattern';save();renderAll()});
+  $('svLane').addEventListener('dragstart',e=>{const b=e.target.closest('.sb');if(b)e.dataTransfer.setData('text/plain','blk:'+b.dataset.blk)});
+  $('svRuler').addEventListener('click',e=>{const sp=e.target.closest('[data-bar]');if(!sp)return;const at=+sp.dataset.bar*16;let acc=0;for(let j=0;j<proj.song.length;j++){const p=patById(proj.song[j].pid),len=p?p.len*proj.song[j].reps:0;if(at<acc+len){selBlock(j);toast(`Playback will start at block ${j+1} (${p.name})`);return}acc+=len}});
+  $('svAdd').addEventListener('click',e=>{const b=e.target.closest('[data-addp]');if(!b)return;const p=proj.patterns[+b.dataset.addp];if(p)change(()=>{proj.song.push({pid:p.id,reps:1});proj.songSel=proj.song.length-1})});
+  // projects
+  const showPj=()=>{flush();$('projBack').hidden=false;renderPj()};
+  $('projBtn').addEventListener('click',showPj);
+  $('pjClose').addEventListener('click',()=>{$('projBack').hidden=true});
+  $('projBack').addEventListener('click',e=>{if(e.target.id==='projBack')$('projBack').hidden=true});
+  $('pjName').addEventListener('input',e=>{proj.name=e.target.value.slice(0,40)||'Untitled';save();renderTop()});
+  $('pjName').addEventListener('change',()=>{flush();renderPj()});
+  $('pjEmpty').addEventListener('click',()=>{addProject(blankProject(false));toast('New blank project. Your previous one is still saved.')});
+  $('pjKit').addEventListener('click',()=>{addProject(blankProject(true));toast('New project with the test kit loaded')});
+  $('pjDup').addEventListener('click',()=>{flush();const c=JSON.parse(JSON.stringify(proj));c.name=proj.name+' copy';addProject(c)});
+  $('pjList').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.open)openProject(b.dataset.open);
+    else if(b.dataset.pdel){if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='Delete for good?';setTimeout(()=>{if(b.isConnected){b.classList.remove('arm');b.textContent='Delete'}},3500);return}
+      const id=b.dataset.pdel,name=projIndex.list[id]?.name;delete projIndex.list[id];LS.del('funkyard.p.'+id);LS.set(PKEY,projIndex);renderPj();toast(`Deleted ${name}`)}});
+  $('pjSave').addEventListener('click',async()=>{try{await saveProjectFile()}catch(e){toast(e?.code==='declined'?'Save cancelled':'Couldn’t save: '+(e?.message||e?.code||e))}});
+  $('pjOpen').addEventListener('click',()=>$('pjFile').click());
+  $('pjFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{await openProjectFile(f)}catch(err){toast('Couldn’t open it: '+(err?.message||err))}});
+  $('pjClearSounds').addEventListener('click',async e=>{const b=e.currentTarget;if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='Remove them from every project?';setTimeout(()=>{b.classList.remove('arm');b.textContent='Remove all imported sounds'},3500);return}
+    b.classList.remove('arm');b.textContent='Remove all imported sounds';for(const[id,x]of[...lib])if(x.kind==='user')lib.delete(id);cache.clear();try{await idb('readwrite',st=>st.clear())}catch{}renderLib();renderGrid();renderEd();renderSV();toast('Imported sounds removed. Tracks that used them now show “no sound”.')});
   $('undo').addEventListener('click',()=>restore(undo,redo));$('redo').addEventListener('click',()=>restore(redo,undo));
 
   const g=$('grid');let paint=null;
@@ -555,7 +673,8 @@ function wire(){
   addEventListener('drop',e=>{e.preventDefault();dragN=0;document.body.classList.remove('dragging');document.querySelectorAll('.row.drop').forEach(r=>r.classList.remove('drop'));
     const row=e.target.closest?.('.row[data-row]'),ri=row?+row.dataset.row:null;
     if(e.dataTransfer.files&&e.dataTransfer.files.length){importFiles([...e.dataTransfer.files],ri);return}
-    const s=e.dataTransfer.getData('text/plain');if(s.startsWith('fy:')&&ri!=null)loadOnto(ri,s.slice(3))});
+    const s=e.dataTransfer.getData('text/plain');if(s.startsWith('fy:')&&ri!=null)loadOnto(ri,s.slice(3));
+    else if(s.startsWith('blk:')){const tb=e.target.closest?.('.sb'),from=+s.slice(4),to=tb?+tb.dataset.blk:proj.song.length-1;if(to!==from&&proj.song[from])change(()=>{const[m]=proj.song.splice(from,1);proj.song.splice(to,0,m);proj.songSel=to})}});
   $('file').addEventListener('change',e=>{importFiles([...e.target.files]);e.target.value=''});
   $('libList').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
     if(d.pv)preview(d.pv);
@@ -587,7 +706,7 @@ function wire(){
     if(e.code==='Space'&&!typing){e.preventDefault();playing?stop():play()}
     else if((e.ctrlKey||e.metaKey)&&!typing&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?restore(redo,undo):restore(undo,redo)}
     else if((e.ctrlKey||e.metaKey)&&!typing&&e.key.toLowerCase()==='y'){e.preventDefault();restore(redo,undo)}
-    else if(e.key==='Escape'){$('setBack').hidden=true;$('expBack').hidden=true}});
+    else if(e.key==='Escape'){$('setBack').hidden=true;$('expBack').hidden=true;$('projBack').hidden=true}});
 }
 
 /* ---------- Export: render offline, then WAV or MP3 ---------- */
@@ -620,12 +739,22 @@ function wav(b){
   const d=[...Array(ch)].map((_,i)=>b.getChannelData(i));let o=44;for(let i=0;i<len;i++)for(let c=0;c<ch;c++){dv.setInt16(o,s16(d[c][i]),true);o+=2}return new Uint8Array(dv.buffer)}
 const crcT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
 function crc32(u){let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=crcT[(c^u[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0}
-function zip(name,data){ // one stored (uncompressed) file
-  const nb=new TextEncoder().encode(name),crc=crc32(data),n=data.length;
-  const lh=new DataView(new ArrayBuffer(30));lh.setUint32(0,0x04034b50,true);lh.setUint16(4,20,true);lh.setUint16(6,0x0800,true);lh.setUint16(12,0x21,true);lh.setUint32(14,crc,true);lh.setUint32(18,n,true);lh.setUint32(22,n,true);lh.setUint16(26,nb.length,true);
-  const cd=new DataView(new ArrayBuffer(46));cd.setUint32(0,0x02014b50,true);cd.setUint16(4,20,true);cd.setUint16(6,20,true);cd.setUint16(8,0x0800,true);cd.setUint16(14,0x21,true);cd.setUint32(16,crc,true);cd.setUint32(20,n,true);cd.setUint32(24,n,true);cd.setUint16(28,nb.length,true);
-  const end=new DataView(new ArrayBuffer(22));end.setUint32(0,0x06054b50,true);end.setUint16(8,1,true);end.setUint16(10,1,true);end.setUint32(12,46+nb.length,true);end.setUint32(16,30+nb.length+n,true);
-  return new Blob([lh,nb,data,cd,nb,end],{type:'application/zip'})}
+function zipFiles(files){ // stored (uncompressed) entries
+  const enc=new TextEncoder(),parts=[],cds=[];let off=0;
+  for(const f of files){const nb=enc.encode(f.name),crc=crc32(f.data),n=f.data.length;
+    const lh=new DataView(new ArrayBuffer(30));lh.setUint32(0,0x04034b50,true);lh.setUint16(4,20,true);lh.setUint16(6,0x0800,true);lh.setUint16(12,0x21,true);lh.setUint32(14,crc,true);lh.setUint32(18,n,true);lh.setUint32(22,n,true);lh.setUint16(26,nb.length,true);
+    const cd=new DataView(new ArrayBuffer(46));cd.setUint32(0,0x02014b50,true);cd.setUint16(4,20,true);cd.setUint16(6,20,true);cd.setUint16(8,0x0800,true);cd.setUint16(14,0x21,true);cd.setUint32(16,crc,true);cd.setUint32(20,n,true);cd.setUint32(24,n,true);cd.setUint16(28,nb.length,true);cd.setUint32(42,off,true);
+    parts.push(lh,nb,f.data);cds.push(cd,nb);off+=30+nb.length+n}
+  const cdSize=cds.reduce((a,x)=>a+x.byteLength,0),end=new DataView(new ArrayBuffer(22));end.setUint32(0,0x06054b50,true);end.setUint16(8,files.length,true);end.setUint16(10,files.length,true);end.setUint32(12,cdSize,true);end.setUint32(16,off,true);
+  return new Blob([...parts,...cds,end],{type:'application/zip'})}
+async function unzip(u){
+  const dv=new DataView(u.buffer,u.byteOffset,u.byteLength),dec=new TextDecoder();let e=u.length-22;while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw new Error('that isn’t a zip file');
+  const out=new Map(),cnt=dv.getUint16(e+10,true);let o=dv.getUint32(e+16,true);
+  for(let i=0;i<cnt&&dv.getUint32(o,true)===0x02014b50;i++){const method=dv.getUint16(o+10,true),size=dv.getUint32(o+20,true),nl=dv.getUint16(o+28,true),xl=dv.getUint16(o+30,true),cl=dv.getUint16(o+32,true),lho=dv.getUint32(o+42,true),name=dec.decode(u.subarray(o+46,o+46+nl));
+    const st=lho+30+dv.getUint16(lho+26,true)+dv.getUint16(lho+28,true);let data=u.subarray(st,st+size);
+    if(method===8)data=new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+    if(method===0||method===8)out.set(name,data);o+=46+nl+xl+cl}
+  return out}
 let lameP=null;
 function lame(){return lameP||(lameP=new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js';s.onload=()=>window.lamejs?res(window.lamejs):rej(new Error('the MP3 encoder didn’t load'));s.onerror=()=>{lameP=null;rej(new Error('the MP3 encoder couldn’t be downloaded'))};document.head.appendChild(s)}))}
 async function mp3(b,prog){
@@ -640,15 +769,37 @@ async function doExport(fmt){
   const st=$('xStatus'),btns=[$('xWav'),$('xMp3')];btns.forEach(b=>b.disabled=true);
   try{st.textContent='Rendering…';await new Promise(z=>setTimeout(z,30));const buf=trimTail(await renderMix(xWhat));
     const base='Funkyard '+(xWhat==='song'?'song':'pattern '+(pat().name.replace(/[^\p{L}\p{N} _.-]/gu,'')||'X'));
-    if(fmt==='wav'){st.textContent='Writing WAV…';const w=wav(buf);if(inClaude())await saveFile(base+'.zip',zip(base+'.wav',w));else await saveFile(base+'.wav',new Blob([w],{type:'audio/wav'}))}
+    if(fmt==='wav'){st.textContent='Writing WAV…';const w=wav(buf);if(inClaude())await saveFile(base+'.zip',zipFiles([{name:base+'.wav',data:w}]));else await saveFile(base+'.wav',new Blob([w],{type:'audio/wav'}))}
     else{const blob=await mp3(buf,p=>st.textContent=`Encoding MP3… ${Math.round(p*100)}%`);await saveFile(base+'.mp3',blob)}
     st.textContent=`Saved ${fmtTime(buf.duration)} of audio.`}
   catch(e){st.textContent=e?.message==='empty'?'Nothing to export: the song is empty.':e?.code==='declined'?'Save cancelled.':e?.code==='rate_limited'?'A save is already waiting for your answer.':'Export failed: '+(e?.message||e?.code||e)}
   finally{btns.forEach(b=>b.disabled=false)}}
 
+/* ---------- Project files ---------- */
+const safeName=n=>n.replace(/[^\p{L}\p{N} _.-]/gu,'').trim()||'Untitled';
+async function saveProjectFile(){
+  flush();const files=[],meta=[];
+  for(const id of new Set(proj.tracks.map(t=>t.sampleId).filter(id=>id&&String(id).startsWith('u')))){
+    let row=null;try{row=await idb('readonly',st=>st.get(id))}catch{}if(!row)continue;
+    const ext=(String(row.source||'').match(/\.[a-z0-9]{2,5}$/i)||['.wav'])[0].toLowerCase(),file='sounds/'+id+ext;
+    files.push({name:file,data:new Uint8Array(row.bytes)});meta.push({id,name:row.name,file,source:row.source})}
+  files.unshift({name:'project.json',data:new TextEncoder().encode(JSON.stringify({app:'Funkyard',format:1,saved:new Date().toISOString(),project:proj,sounds:meta}))});
+  await saveFile(safeName(proj.name)+' - Funkyard project.zip',zipFiles(files));
+  toast(meta.length?`Saved, with ${meta.length} imported sound${meta.length>1?'s':''}`:'Saved')}
+async function openProjectFile(f){
+  const u=new Uint8Array(await f.arrayBuffer());let entries=null,j;
+  if(/\.json$/i.test(f.name))j=JSON.parse(new TextDecoder().decode(u));else{entries=await unzip(u);const pj=entries.get('project.json');if(!pj)throw new Error('there’s no Funkyard project in that zip');j=JSON.parse(new TextDecoder().decode(pj))}
+  if(j.app!=='Funkyard'||!j.project||!Array.isArray(j.project.tracks))throw new Error('that file isn’t a Funkyard project');
+  let added=0;for(const m of j.sounds||[]){if(lib.has(m.id)||!entries)continue;const b=entries.get(m.file);if(!b)continue;const bytes=b.slice().buffer;
+    try{const buf=await decode(bytes.slice(0));lib.set(m.id,{id:m.id,name:String(m.name||'Sound').slice(0,80),kind:'user',buffer:buf});added++;try{await idb('readwrite',st=>st.put({id:m.id,name:String(m.name||'Sound').slice(0,80),bytes,source:m.source,added:Date.now()}))}catch{}}catch{}}
+  renderLib();addProject(j.project);toast(`Opened ${proj.name}${added?`, with ${added} sound${added>1?'s':''} added to your library`:''}`)}
+
 /* ---------- Start ---------- */
 async function boot(d){
-  proj=(d&&d.proj)||LS.get('funkyard.project',null)||demo();migrate();
+  projIndex=LS.get(PKEY,null)||{cur:null,list:{}};if(!projIndex.list)projIndex.list={};
+  if(!projIndex.cur||!projIndex.list[projIndex.cur]){const old=LS.get('funkyard.project',null);const id=uid('j');const p=old||demo();p.name=p.name||(old?'My first project':'Demo song');LS.set('funkyard.p.'+id,p);projIndex.list[id]={name:p.name,updated:Date.now()};projIndex.cur=id;LS.set(PKEY,projIndex)}
+  proj=(d&&d.proj)||LS.get('funkyard.p.'+projIndex.cur,null)||demo();migrate();
+  addEventListener('pagehide',flush);
   wireLook();applyLook();wire();renderAll();
   window.claude?.hot?.snapshot?.(()=>({proj}));
   if(!inClaude()&&'serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
